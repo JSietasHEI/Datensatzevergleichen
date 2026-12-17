@@ -1,0 +1,10 @@
+# Virtuelle Umgebung
+.venv/
+__pycache__/
+*.pyc
+
+# Daten und Berichte NIEMALS ins Repository (Produktiv-/Testdaten, interne Kennzahlen)
+datasets/*
+!datasets/.gitkeep
+ergebnisse/
+~$*
