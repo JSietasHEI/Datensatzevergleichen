@@ -43,7 +43,12 @@ python -m venv .venv
    .venv\Scripts\python.exe vergleich.py
    ```
 3. Ergebnis: Zusammenfassung in der Konsole und ein Excel-Bericht je Paar unter
-   `ergebnisse\Vergleich_<Name>_<Datum_Uhrzeit>.xlsx`.
+   `ergebnisse\`, automatisch einsortiert:
+   - `ergebnisse\identisch\` – Prod und Test stimmen vollständig überein
+   - `ergebnisse\unterschiede\` – Abweichende Werte oder fehlende Zeilen/Spalten
+
+   Dateiname: `Vergleich_<Name>_<Datum_Uhrzeit>.xlsx`. Am Ende zeigt die Konsole eine Gesamtübersicht,
+   welche Paare identisch sind und welche Unterschiede haben.
 
 Alle Pfade sind relativ zum Projektordner. Das Projekt läuft also, egal wo es liegt.
 
@@ -89,7 +94,7 @@ Exit-Code (z. B. für Automatisierung): `0` = identisch, `1` = Abweichungen, `2`
 
 ## Datenschutz
 
-Der Ordner `datasets/` (außer `.gitkeep`) und `ergebnisse/` sind per `.gitignore` vom Repository
-ausgeschlossen. Echte Produktiv- oder Testdaten und die Berichte gehören **nicht** ins Repository.
+Die Inhalte von `datasets/` und `ergebnisse/` (außer den leeren `.gitkeep`-Platzhaltern) sind per
+`.gitignore` vom Repository ausgeschlossen. Echte Produktiv- oder Testdaten und die Berichte gehören **nicht** ins Repository.
 Die Berichte enthalten die verglichenen Werte, also bitte genauso vertraulich behandeln wie die
 Quelldaten.

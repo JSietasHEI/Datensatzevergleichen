@@ -40,6 +40,8 @@ from openpyxl.worksheet.hyperlink import Hyperlink
 PROJEKT_ORDNER = Path(__file__).resolve().parent
 STANDARD_DATEN_ORDNER = "datasets"
 STANDARD_AUSGABE_ORDNER = "ergebnisse"
+UNTERORDNER_IDENTISCH = "identisch"        # ergebnisse/identisch
+UNTERORDNER_UNTERSCHIEDE = "unterschiede"  # ergebnisse/unterschiede
 
 # Kennung im Dateinamen, als Suffix (<Name>_01) oder Präfix (01_<Name>, _01<Name>)
 KENNUNG_PROD = "01"
@@ -604,8 +606,9 @@ def schreibe_bericht(paar: PaarErgebnis, ausgabe_ordner: Path, toleranz: float, 
 
     schreibe_uebersicht(ws_ueb, paar, toleranz, leer_gleich_null, alle_namen)
 
-    ausgabe_ordner.mkdir(parents=True, exist_ok=True)
-    ziel = ausgabe_ordner / f"Vergleich_{paar.name}_{datetime.now():%Y%m%d_%H%M%S}.xlsx"
+    ziel_ordner = ausgabe_ordner / (UNTERORDNER_IDENTISCH if paar.identisch else UNTERORDNER_UNTERSCHIEDE)
+    ziel_ordner.mkdir(parents=True, exist_ok=True)
+    ziel = ziel_ordner / f"Vergleich_{paar.name}_{datetime.now():%Y%m%d_%H%M%S}.xlsx"
     wb.save(ziel)
     return ziel
 
@@ -762,7 +765,8 @@ def main() -> int:
               f"oder {KENNUNG_PROD}_ds.xlsx + {KENNUNG_TEST}_ds.xlsx")
         return 2
 
-    alle_identisch = True
+    identisch: list[str] = []
+    unterschiede: list[str] = []
     fehler = False
     for name, datei_prod, datei_test in paare:
         try:
@@ -772,7 +776,7 @@ def main() -> int:
             fehler = True
             continue
         drucke_ergebnis(ergebnis, args.konsole)
-        alle_identisch &= ergebnis.identisch
+        (identisch if ergebnis.identisch else unterschiede).append(name)
         if not args.kein_bericht:
             try:
                 ziel = schreibe_bericht(ergebnis, ausgabe_ordner, args.toleranz, args.leer_gleich_null)
@@ -782,9 +786,19 @@ def main() -> int:
                 fehler = True
 
     print()
+    print("=" * 78)
+    print(f" GESAMT: {len(identisch)} identisch, {len(unterschiede)} mit Unterschieden")
+    if identisch:
+        print(f"   identisch:    {', '.join(identisch)}")
+    if unterschiede:
+        print(f"   Unterschiede: {', '.join(unterschiede)}")
+    if not args.kein_bericht:
+        print(f"   Berichte in:  {ausgabe_ordner.resolve()}  "
+              f"(Unterordner {UNTERORDNER_IDENTISCH} / {UNTERORDNER_UNTERSCHIEDE})")
+    print("=" * 78)
     if fehler:
         return 2
-    return 0 if alle_identisch else 1
+    return 0 if not unterschiede else 1
 
 
 if __name__ == "__main__":

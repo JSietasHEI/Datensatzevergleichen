@@ -4,8 +4,9 @@
 # ------------------------------------------------------------------
 datasets/*
 !datasets/.gitkeep
-ergebnisse/*
-!ergebnisse/.gitkeep
+ergebnisse/**
+!ergebnisse/**/
+!ergebnisse/**/.gitkeep
 
 # Sicherheitsnetz: Datendateien auch außerhalb dieser Ordner ausschließen
 *.xlsx
