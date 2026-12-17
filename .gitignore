@@ -1,10 +1,50 @@
-# Virtuelle Umgebung
-.venv/
-__pycache__/
-*.pyc
-
-# Daten und Berichte NIEMALS ins Repository (Produktiv-/Testdaten, interne Kennzahlen)
+# ------------------------------------------------------------------
+# Daten und Berichte NIEMALS ins Repository
+# (Produktiv-/Testdaten, interne Kennzahlen, Vergleichsberichte)
+# ------------------------------------------------------------------
 datasets/*
 !datasets/.gitkeep
 ergebnisse/
+
+# Sicherheitsnetz: Datendateien auch außerhalb dieser Ordner ausschließen
+*.xlsx
+*.xlsm
+*.xls
+*.csv
+*.parquet
 ~$*
+
+# ------------------------------------------------------------------
+# Zugangsdaten / Konfiguration mit Geheimnissen
+# ------------------------------------------------------------------
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+secrets.*
+credentials.*
+
+# ------------------------------------------------------------------
+# Python
+# ------------------------------------------------------------------
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ------------------------------------------------------------------
+# Editor / Betriebssystem
+# ------------------------------------------------------------------
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Logs
+*.log

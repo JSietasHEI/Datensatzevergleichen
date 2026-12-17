@@ -1,1 +1,5 @@
-openpyxl>=3.1
+# Abhängigkeiten für vergleich.py (getestet mit Python 3.15)
+# Installation:  uv pip install --python .venv\Scripts\python.exe -r requirements.txt
+#           oder: .venv\Scripts\python.exe -m pip install -r requirements.txt
+openpyxl==3.1.5
+et-xmlfile==2.0.0
