@@ -21,12 +21,22 @@ python -m venv .venv
 
 ## Benutzung
 
-1. Dateipaare in den Ordner `datasets` legen:
-   - `<Name>_01.xlsx` = Produktivserver
-   - `<Name>_02.xlsx` = Testserver
+1. Dateipaare in den Ordner `datasets` legen. `01` = Produktivserver, `02` = Testserver,
+   als Suffix **oder** Präfix:
 
-   Es können beliebig viele Paare im Ordner liegen (z. B. `DataView_01.xlsx` / `DataView_02.xlsx`,
-   `Umsatz_01.xlsx` / `Umsatz_02.xlsx` …).
+   | Schreibweise | Produktiv | Test |
+   |---|---|---|
+   | Suffix | `ds_01.xlsx` | `ds_02.xlsx` |
+   | Präfix | `01_ds.xlsx` | `02_ds.xlsx` |
+   | Präfix mit Unterstrich | `_01ds.xlsx` / `_01_ds.xlsx` | `_02ds.xlsx` / `_02_ds.xlsx` |
+
+   - Es können beliebig viele Paare im Ordner liegen (z. B. `ds_01`/`ds_02` und `01_fs`/`02_fs`);
+     jedes Paar wird für sich verglichen und bekommt einen eigenen Bericht.
+   - Zugeordnet wird über den Namen, Groß-/Kleinschreibung spielt keine Rolle.
+   - Beim Präfix ist ein Trennzeichen nötig (`01_…` oder `_01…`), damit z. B. `0123_Report.xlsx`
+     nicht versehentlich als Produktiv-Datei gilt.
+   - Dateien ohne Partner, ohne Kennung oder mit doppelter Kennung (z. B. `ds_01` **und** `01_ds`)
+     werden mit einem Hinweis übersprungen.
 2. `vergleichen.bat` doppelklicken – oder im Terminal:
 
    ```powershell

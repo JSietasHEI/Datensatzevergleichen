@@ -2,8 +2,8 @@
 Datensatz-Vergleich: Produktivserver (_01) gegen Testserver (_02)
 
 Sucht im Datenordner (Standard: <Projektordner>/datasets) alle Dateipaare
-    <Name>_01.xlsx  (Produktiv)
-    <Name>_02.xlsx  (Test)
+    <Name>_01.xlsx  /  01_<Name>.xlsx  /  _01<Name>.xlsx   (Produktiv)
+    <Name>_02.xlsx  /  02_<Name>.xlsx  /  _02<Name>.xlsx   (Test)
 und vergleicht sie Zelle für Zelle. Zeilen werden über die Bezeichnung in
 Spalte A zugeordnet, Spalten über die Überschrift in Zeile 1. Dadurch dürfen
 die Dateien unterschiedlich viele Zeilen haben oder anders sortiert sein.
@@ -41,8 +41,9 @@ PROJEKT_ORDNER = Path(__file__).resolve().parent
 STANDARD_DATEN_ORDNER = "datasets"
 STANDARD_AUSGABE_ORDNER = "ergebnisse"
 
-SUFFIX_PROD = "_01"
-SUFFIX_TEST = "_02"
+# Kennung im Dateinamen, als Suffix (<Name>_01) oder Präfix (01_<Name>, _01<Name>)
+KENNUNG_PROD = "01"
+KENNUNG_TEST = "02"
 DATEI_ENDUNGEN = (".xlsx", ".xlsm")
 
 KOPFZEILE = 1          # Zeile mit den Spaltenüberschriften
@@ -589,13 +590,58 @@ def relativ(p: Path) -> str:
         return str(p.resolve())
 
 
-def finde_paare(ordner: Path) -> tuple[list[tuple[str, Path, Path]], list[Path]]:
-    dateien = [p for p in ordner.iterdir() if p.suffix.lower() in DATEI_ENDUNGEN and not p.name.startswith("~$")]
-    prod = {p.stem[: -len(SUFFIX_PROD)]: p for p in dateien if p.stem.endswith(SUFFIX_PROD)}
-    test = {p.stem[: -len(SUFFIX_TEST)]: p for p in dateien if p.stem.endswith(SUFFIX_TEST)}
-    paare = [(name, prod[name], test[name]) for name in sorted(prod) if name in test]
-    ohne_partner = [prod[n] for n in prod if n not in test] + [test[n] for n in test if n not in prod]
-    return paare, ohne_partner
+@dataclass
+class DateiSuche:
+    paare: list[tuple[str, Path, Path]] = field(default_factory=list)
+    ohne_partner: list[Path] = field(default_factory=list)
+    mehrdeutig: list[list[Path]] = field(default_factory=list)
+    ohne_kennung: list[Path] = field(default_factory=list)
+
+
+def zerlege_dateiname(stem: str) -> tuple[str, str] | None:
+    """'ds_01' / '01_ds' / '_01ds' -> ('prod', 'ds');  ohne Kennung -> None.
+
+    Beim Präfix ist ein Trennzeichen Pflicht ('01_' oder '_01'), damit z. B.
+    '0123_Report' nicht fälschlich als Produktiv-Datei erkannt wird.
+    """
+    kennungen = (("prod", KENNUNG_PROD), ("test", KENNUNG_TEST))
+    for seite, k in kennungen:  # Suffix hat Vorrang
+        m = re.fullmatch(rf"(?P<name>.+?)_{k}", stem)
+        if m:
+            return seite, m["name"]
+    for seite, k in kennungen:
+        m = re.fullmatch(rf"(?:_{k}_?|{k}_)(?P<name>.+)", stem)
+        if m:
+            return seite, m["name"]
+    return None
+
+
+def finde_paare(ordner: Path) -> DateiSuche:
+    """Ordnet Prod-/Test-Dateien über den Namen zu (Groß-/Kleinschreibung egal)."""
+    ergebnis = DateiSuche()
+    gruppen: dict[str, dict[str, list[Path]]] = {}
+    anzeigename: dict[str, str] = {}
+    for p in sorted(ordner.iterdir()):
+        if p.suffix.lower() not in DATEI_ENDUNGEN or p.name.startswith("~$"):
+            continue
+        teile = zerlege_dateiname(p.stem)
+        name = teile[1].strip(" _-") if teile else ""
+        if not name:
+            ergebnis.ohne_kennung.append(p)
+            continue
+        schluessel = name.casefold()
+        anzeigename.setdefault(schluessel, name)
+        gruppen.setdefault(schluessel, {"prod": [], "test": []})[teile[0]].append(p)
+
+    for schluessel in sorted(gruppen):
+        g = gruppen[schluessel]
+        if len(g["prod"]) > 1 or len(g["test"]) > 1:
+            ergebnis.mehrdeutig.append(g["prod"] + g["test"])
+        elif g["prod"] and g["test"]:
+            ergebnis.paare.append((anzeigename[schluessel], g["prod"][0], g["test"][0]))
+        else:
+            ergebnis.ohne_partner.extend(g["prod"] + g["test"])
+    return ergebnis
 
 
 def wert_kurz(v) -> str:
@@ -663,12 +709,20 @@ def main() -> int:
         print(f"FEHLER: Datenordner '{relativ(daten_ordner)}' existiert nicht.")
         return 2
 
-    paare, ohne_partner = finde_paare(daten_ordner)
+    suche = finde_paare(daten_ordner)
+    paare = suche.paare
     print(f"Datenordner: {relativ(daten_ordner)}   |   gefundene Paare: {len(paare)}")
-    for p in ohne_partner:
-        print(f"  WARNUNG: Kein Partner für '{p.name}' (erwartet {SUFFIX_PROD}/{SUFFIX_TEST})")
+    for name, datei_prod, datei_test in paare:
+        print(f"  Paar '{name}':  {datei_prod.name}  <->  {datei_test.name}")
+    for p in suche.ohne_partner:
+        print(f"  WARNUNG: Kein Partner für '{p.name}'")
+    for gruppe in suche.mehrdeutig:
+        print(f"  WARNUNG: Nicht eindeutig, übersprungen: {', '.join(p.name for p in gruppe)}")
+    for p in suche.ohne_kennung:
+        print(f"  HINWEIS: '{p.name}' ignoriert (keine Kennung {KENNUNG_PROD}/{KENNUNG_TEST} im Namen)")
     if not paare:
-        print(f"Keine Dateipaare <Name>{SUFFIX_PROD} / <Name>{SUFFIX_TEST} gefunden.")
+        print(f"Keine Dateipaare gefunden. Erwartet z. B. ds_{KENNUNG_PROD}.xlsx + ds_{KENNUNG_TEST}.xlsx "
+              f"oder {KENNUNG_PROD}_ds.xlsx + {KENNUNG_TEST}_ds.xlsx")
         return 2
 
     alle_identisch = True
