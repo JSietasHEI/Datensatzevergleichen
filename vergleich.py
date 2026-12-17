@@ -776,7 +776,7 @@ def main() -> int:
         if not args.kein_bericht:
             try:
                 ziel = schreibe_bericht(ergebnis, ausgabe_ordner, args.toleranz, args.leer_gleich_null)
-                print(f"\n  Bericht: {relativ(ziel)}")
+                print(f"\n  Bericht: {ziel.resolve()}")
             except PermissionError:
                 print("\n  FEHLER: Bericht konnte nicht gespeichert werden (Datei in Excel geöffnet?)")
                 fehler = True
