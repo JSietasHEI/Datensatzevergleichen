@@ -59,6 +59,8 @@ MAX_KOMMENTARE = 10_000  # Kommentare in den markierten Blättern begrenzen
 # Farben für den Bericht
 FARBE_KOPF = PatternFill("solid", fgColor="1F3864")
 FARBE_KOPF_HELL = PatternFill("solid", fgColor="D9E1F2")
+FARBE_KOPF_PROD = PatternFill("solid", fgColor="2F5597")
+FARBE_KOPF_TEST = PatternFill("solid", fgColor="548235")
 FARBE_DIFF = PatternFill("solid", fgColor="F8CBAD")
 FARBE_FEHLT = PatternFill("solid", fgColor="FFE699")
 FARBE_OK = PatternFill("solid", fgColor="C6EFCE")
@@ -102,6 +104,15 @@ class Differenz:
     delta: float | None = None
     delta_rel: float | None = None
     groessenordnung: str = ""
+    # Position in der jeweiligen Originaldatei (kann abweichen, wenn Zeilen/Spalten fehlen)
+    zeile_prod: int = 0
+    spalte_prod: str = ""
+    zeile_test: int = 0
+    spalte_test: str = ""
+
+    @property
+    def verschoben(self) -> bool:
+        return (self.zeile_prod, self.spalte_prod) != (self.zeile_test, self.spalte_test)
 
 
 @dataclass
@@ -288,6 +299,8 @@ def vergleiche_blaetter(prod: Blatt, test: Blatt, toleranz: float, leer_gleich_n
             if d:
                 d.zeile, d.spalte = z, s
                 d.zelle_prod, d.zelle_test = prod.adresse(z, s), test.adresse(z, s)
+                d.zeile_prod, d.spalte_prod = prod.zeilen[z], get_column_letter(prod.spalten[s])
+                d.zeile_test, d.spalte_test = test.zeilen[z], get_column_letter(test.spalten[s])
                 differenzen.append(d)
 
     return BlattErgebnis(
@@ -415,32 +428,49 @@ def schreibe_uebersicht(ws, paar: PaarErgebnis, toleranz: float, leer_gleich_nul
 
 def schreibe_differenzen(ws, erg: BlattErgebnis, n: dict) -> None:
     titel = [
-        "Nr.", "Zeile (Bezeichnung)", "Spalte", "Zelle Prod", "Zelle Test",
+        "Nr.", "Bezeichnung (Spalte A)", "Spaltenüberschrift",
+        "Zeile Prod", "Spalte Prod", "Zelle Prod",
+        "Zeile Test", "Spalte Test", "Zelle Test",
+        "Position Prod/Test",
         "Wert Prod (_01)", "Wert Test (_02)", "Differenz (Test - Prod)", "Abweichung %",
         "Abweichung in", "Art",
     ]
     kopfzeile_schreiben(ws, 1, titel)
+    for s in (4, 5, 6, 11):
+        ws.cell(1, s).fill = FARBE_KOPF_PROD
+    for s in (7, 8, 9, 12):
+        ws.cell(1, s).fill = FARBE_KOPF_TEST
+    zentriert = Alignment(horizontal="center")
     for i, d in enumerate(erg.differenzen, start=1):
         z = i + 1
         ws.cell(z, 1, i)
         ws.cell(z, 2, d.zeile)
         ws.cell(z, 3, d.spalte)
-        cp = ws.cell(z, 4, d.zelle_prod)
-        interner_link(cp, n["prod"], d.zelle_prod)
-        ct = ws.cell(z, 5, d.zelle_test)
-        interner_link(ct, n["test"], d.zelle_test)
-        ws.cell(z, 6, d.wert_prod)
-        ws.cell(z, 7, d.wert_test)
-        ws.cell(z, 8, d.delta)
+        ws.cell(z, 4, d.zeile_prod).alignment = zentriert
+        ws.cell(z, 5, d.spalte_prod).alignment = zentriert
+        interner_link(ws.cell(z, 6, d.zelle_prod), n["prod"], d.zelle_prod)
+        ws.cell(z, 7, d.zeile_test).alignment = zentriert
+        ws.cell(z, 8, d.spalte_test).alignment = zentriert
+        interner_link(ws.cell(z, 9, d.zelle_test), n["test"], d.zelle_test)
+        pos = ws.cell(z, 10, "verschoben" if d.verschoben else "gleich")
+        if d.verschoben:
+            for s in (4, 5, 7, 8, 10):
+                ws.cell(z, s).fill = FARBE_FEHLT
+        pos.alignment = zentriert
+        ws.cell(z, 11, d.wert_prod)
+        ws.cell(z, 12, d.wert_test)
+        ws.cell(z, 13, d.delta)
         if d.delta_rel is not None:
-            ws.cell(z, 9, d.delta_rel).number_format = "0.0000%"
-        ws.cell(z, 10, d.groessenordnung)
-        ws.cell(z, 11, d.art)
+            ws.cell(z, 14, d.delta_rel).number_format = "0.0000%"
+        ws.cell(z, 15, d.groessenordnung)
+        ws.cell(z, 16, d.art)
     if not erg.differenzen:
         ws.cell(2, 2, "Keine Differenzen in den gemeinsamen Zeilen/Spalten.").fill = FARBE_OK
-    ws.freeze_panes = "B2"
-    ws.auto_filter.ref = f"A1:K{max(2, len(erg.differenzen) + 1)}"
-    breiten(ws, {1: 6, 2: 34, 3: 30, 4: 11, 5: 11, 6: 18, 7: 18, 8: 20, 9: 13, 10: 20, 11: 18})
+    ws.freeze_panes = "D2"
+    ws.auto_filter.ref = f"A1:P{max(2, len(erg.differenzen) + 1)}"
+    ws.row_dimensions[1].height = 30
+    breiten(ws, {1: 6, 2: 34, 3: 30, 4: 8, 5: 8, 6: 10, 7: 8, 8: 8, 9: 10, 10: 12,
+                 11: 18, 12: 18, 13: 20, 14: 13, 15: 20, 16: 18})
 
 
 def schreibe_markiert(ws, blatt: Blatt, erg: BlattErgebnis, ist_prod: bool) -> None:
@@ -678,11 +708,18 @@ def drucke_ergebnis(paar: PaarErgebnis, max_zeilen: int) -> None:
             continue
         print(f"    ERGEBNIS: [ABWEICHUNG] {len(erg.differenzen)} Zelle(n) mit Differenz")
         if erg.differenzen:
+            verschoben = sum(d.verschoben for d in erg.differenzen)
+            if verschoben:
+                print(f"    davon {verschoben} an unterschiedlicher Position in Prod und Test (mit * markiert)")
             print()
-            print(f"    {'Prod':>6} {'Test':>6}  {'Zeile':<22} {'Spalte':<22} {'Prod':>14} {'Test':>14} {'Diff':>12}")
+            print(f"    {'---- Prod ----':^14}  {'---- Test ----':^14}")
+            print(f"    {'Zeile':>6} {'Spalte':>7}  {'Zeile':>6} {'Spalte':>7}   {'Bezeichnung':<22} "
+                  f"{'Spaltenüberschrift':<22} {'Wert Prod':>14} {'Wert Test':>14} {'Diff':>12}")
             for d in erg.differenzen[:max_zeilen]:
                 diff = f"{d.delta:+.6g}" if d.delta is not None else d.art
-                print(f"    {d.zelle_prod:>6} {d.zelle_test:>6}  {d.zeile[:22]:<22} {d.spalte[:22]:<22} "
+                stern = "*" if d.verschoben else " "
+                print(f"    {d.zeile_prod:>6} {d.spalte_prod:>7}  {d.zeile_test:>6} {d.spalte_test:>7} {stern} "
+                      f"{d.zeile[:22]:<22} {d.spalte[:22]:<22} "
                       f"{wert_kurz(d.wert_prod):>14} {wert_kurz(d.wert_test):>14} {diff:>12}")
             if len(erg.differenzen) > max_zeilen:
                 print(f"    … und {len(erg.differenzen) - max_zeilen} weitere (siehe Excel-Bericht)")
